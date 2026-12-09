@@ -1,7 +1,6 @@
 package ru.yandex.practicum;
 
 import java.io.FileNotFoundException;
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
 import java.util.Scanner;
@@ -20,54 +19,69 @@ public class Wordle {
         try (PrintWriter autoLog = log) {
             WordleDictionaryLoader loader = new WordleDictionaryLoader();
             WordleDictionary dictionary = loader.load("words_ru.txt");
+            log.println("словарь загружен, слов=" + dictionary.size());
 
             String answer = dictionary.getWord((int) (Math.random() * dictionary.size()));
-            WordleGame game = new WordleGame(dictionary, answer);
+            log.println("слово выбрано из словаря, слов=" + dictionary.size());
+            WordleGame game = new WordleGame(dictionary, answer, log);
 
-            Scanner scanner = new Scanner(System.in);
+            try (Scanner scanner = new Scanner(System.in)) {
 
-            while (!game.isWon() && !game.isLost()) {
-                System.out.print("> ");
-                String input = scanner.nextLine();
+                while (!game.isWon() && !game.isLost()) {
+                    System.out.println("осталось попыток: " + game.getRemainingAttempts());
+                    System.out.print("Введите ваш вариант загаданного слова: ");
+                    String input = scanner.nextLine();
 
-                if (input == null || input.trim().isEmpty()) {
-                    System.out.println(game.suggestHintWord());
-                    continue;
+                    if (input == null || input.isBlank()) {
+                        log.println("подсказка запрошена");
+                        System.out.println(game.suggestHintWord());
+                        continue;
+                    }
+
+                    String word = WordleDictionary.normalize(input);
+                    if (word.length() != WordleDictionary.WORD_LENGTH) {
+                        System.out.println("слово должно состоять из пяти букв");
+                        continue;
+                    }
+                    if (!word.matches("[а-яё]{" + WordleDictionary.WORD_LENGTH + "}")) {
+                        System.out.println("слово должно быть из русских букв");
+                        continue;
+                    }
+
+                    try {
+                        String hint = game.playTurn(word);
+                        StringBuilder line = new StringBuilder("> ");
+                        line.append(word);
+                        System.out.println(line);
+                        StringBuilder hintLine = new StringBuilder("> ");
+                        hintLine.append(hint);
+                        System.out.println(hintLine);
+                    } catch (WordNotFoundInDictionary e) {
+                        log.println("отклонено: слово=" + word);
+                        System.out.println("такого слова нет в словаре, попробуйте другое");
+                    }
+
+                    System.out.println("осталось попыток: " + game.getRemainingAttempts());
                 }
 
-                String word = input.trim().toLowerCase().replace('ё', 'е');
+                StringBuilder end = new StringBuilder("# загаданное слово: ");
+                end.append(answer);
+                System.out.println(end);
+                System.out.println(game.isWon() ? "вы выиграли" : "вы проиграли");
 
-                if (word.length() != 5) {
-                    System.out.println("слово должно состоять из пяти букв");
-                    continue;
-                }
-                if (!word.matches("[а-яё]{5}")) {
-                    System.out.println("слово должно быть из русских букв");
-                    continue;
-                }
+                StringBuilder logEnd = new StringBuilder("игра завершена: результат=");
+                logEnd.append(game.isWon() ? "выигрыш" : "проигрыш")
+                        .append(" осталось_попыток=").append(game.getRemainingAttempts());
+                log.println(logEnd);
 
-                try {
-                    String hint = game.playTurn(word);
-                    System.out.println("> " + word);
-                    System.out.println("> " + hint);
-                } catch (WordNotFoundInDictionary e) {
-                    System.out.println("такого слова нет в словаре, попробуйте другое");
-                }
-
-                System.out.println("осталось попыток: " + game.getRemainingAttempts());
             }
 
-            System.out.println("# загаданное слово: " + answer);
-            System.out.println(game.isWon() ? "вы выиграли" : "вы проиграли");
-
-            scanner.close();
-
         } catch (WordNotFoundInDictionary e) {
-            System.err.println("игровая ошибка: " + e.getClass().getSimpleName());
-        } catch (IOException e) {
-            System.err.println("ошибка загрузки словаря: " + e.getMessage());
+            log.println("игровая ошибка долетела до catch: " + e.getClass().getSimpleName());
+        } catch (DictionaryLoadException e) {
+            log.println("ошибка загрузки словаря: " + e.getMessage());
         } catch (RuntimeException e) {
-            System.err.println("внутренняя ошибка: " + e.getMessage());
+            log.println("внутренняя ошибка: " + e.getMessage());
         }
     }
 }

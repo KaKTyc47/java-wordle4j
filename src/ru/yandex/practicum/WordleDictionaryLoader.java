@@ -10,17 +10,19 @@ import java.util.List;
 
 public class WordleDictionaryLoader {
 
-    public WordleDictionary load(String fileName) throws IOException {
+    public WordleDictionary load(String fileName) throws DictionaryLoadException {
         List<String> words = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(new FileInputStream(fileName), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                line = line.trim().toLowerCase().replace('ё', 'е');
-                if (line.length() == 5) {
+                line = WordleDictionary.normalize(line);
+                if (line.length() == WordleDictionary.WORD_LENGTH) {
                     words.add(line);
                 }
             }
+        } catch (IOException e) {
+            throw new DictionaryLoadException("не удалось прочитать словарь: " + fileName, e);
         }
         if (words.isEmpty()) {
             throw new DictionaryLoadException("словарь пуст: " + fileName, null);

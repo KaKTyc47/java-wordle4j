@@ -9,18 +9,18 @@ class WordleGameTest {
     @Test
     void playTurn_validWordCounts_turnThrowsOnUnknown() throws Exception {
         WordleDictionary dict = new WordleDictionary(List.of("герой", "гонка", "семга"));
-        WordleGame game = new WordleGame(dict, "герой");
+        WordleGame game = new WordleGame(dict, "герой", null);
 
-        assertEquals(6, game.getRemainingAttempts(), "до хода попыток 6");
+        assertEquals(WordleGame.MAX_ATTEMPTS, game.getRemainingAttempts());
 
         String hint = game.playTurn("гонка");
         assertNotNull(hint);
-        assertEquals(5, game.getRemainingAttempts(), "после хода попыток 5");
+        assertEquals(5, game.getRemainingAttempts());
 
         WordNotFoundInDictionary ex = assertThrows(
                 WordNotFoundInDictionary.class,
                 () -> game.playTurn("котик"));
-        assertEquals(5, game.getRemainingAttempts(), "после исключения попыток всё ещё 5");
+        assertEquals(5, game.getRemainingAttempts());
     }
 
     @Test
@@ -32,34 +32,34 @@ class WordleGameTest {
     }
 
     @Test
-    void suggestHintWord_respectsHistory_keepsAnswer_avoidsRepeat() throws Exception {
+    void suggestHintWord_neverAnswer_neverHistory_consistentWhenPossible() throws Exception {
         WordleDictionary dict = new WordleDictionary(List.of("гонка", "гонец", "герой", "семга"));
-        WordleGame game = new WordleGame(dict, "гонка");
+        WordleGame game = new WordleGame(dict, "гонка", null);
 
-        String firstHint = game.suggestHintWord();
-        assertTrue(dict.contains(firstHint), "подсказка до ходов — слово из словаря");
-        assertFalse(firstHint.isEmpty(), "подсказка не пустая");
+        String first = game.suggestHintWord();
+        assertTrue(dict.contains(first), "подсказка — слово из словаря");
+        assertNotEquals("гонка", first, "не ответ, даже если ответ — первое слово словаря");
 
         game.playTurn("гонец");
-        String hint = game.suggestHintWord();
-
-        assertEquals("гонка", hint, "ответ обязан вернуться, если фильтр не оставил других");
-        assertNotEquals("гонец", hint, "уже введённое слово не подсказывается повторно");
+        String second = game.suggestHintWord();
+        assertNotEquals("гонка", second, "после хода кандидаты без answer → фолбэк не ответ");
+        assertNotEquals("гонец", second, "не повторяет историю");
+        assertTrue(dict.contains(second), "в словаре");
     }
 
     @Test
     void gameEnds_winOnExactAnswer_lossOnAttemptsExhausted() throws Exception {
         WordleDictionary dict = new WordleDictionary(List.of("гонка", "гонец"));
-        WordleGame wonGame = new WordleGame(dict, "гонка");
+        WordleGame wonGame = new WordleGame(dict, "гонка", null);
 
-        assertFalse(wonGame.isWon(), "до ходов не выиграно");
+        assertFalse(wonGame.isWon());
         wonGame.playTurn("гонка");
-        assertTrue(wonGame.isWon(), "после ввода ответа — выиграно");
+        assertTrue(wonGame.isWon());
 
-        WordleGame lostGame = new WordleGame(dict, "гонка");
+        WordleGame lostGame = new WordleGame(dict, "гонка", null);
         for (int i = 0; i < 6; i++) {
             lostGame.playTurn("гонец");
         }
-        assertTrue(lostGame.isLost(), "попытки исчерпаны без ответа — проигрыш");
+        assertTrue(lostGame.isLost());
     }
 }
